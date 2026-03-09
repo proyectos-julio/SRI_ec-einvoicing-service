@@ -1,0 +1,73 @@
+# Ecuador E-Invoicing Microservice — Walkthrough
+
+## Overview
+
+Created a complete Java Quarkus microservice that replicates Ecuador's electronic invoicing logic from Odoo Enterprise's [l10n_ec_edi](file:///home/jheredia/respaldosW11/odooEntrerprice/enterprise/l10n_ec_edi) module, using **gRPC** and **Hexagonal Architecture**.
+
+## Architecture
+
+```mermaid
+graph LR
+    A[gRPC Client] -->|proto messages| B[EcInvoicingGrpcService<br/>Inbound Adapter]
+    B --> C[AccessKeyGenerator<br/>Domain Service]
+    B --> D[XmlBuilders<br/>Outbound Adapter]
+    B --> E[XadesBesSigner<br/>Outbound Adapter]
+    B --> F[SriSoapClient<br/>Outbound Adapter]
+    D --> G[SRI-compliant XML]
+    E --> H[Signed XML]
+    F --> I[SRI Web Service]
+```
+
+## Project Structure
+
+| Layer | Package | Key Files |
+|-------|---------|-----------|
+| **Domain** | `domain.model.*` | `DocumentType`, `VatRate`, [TaxSupport](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/proto/ec_einvoicing.proto#231-243), [TaxInfo](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/model/tax/TaxInfo.java#8-68), [Company](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/model/company/Company.java#7-100), [Partner](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/model/partner/Partner.java#6-125), [AccessKey](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/model/authorization/AccessKey.java#8-82), [AuthorizationResult](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/model/authorization/AuthorizationResult.java#9-88) |
+| **Domain Services** | `domain.service` | [AccessKeyGenerator](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/service/AccessKeyGenerator.java#14-83), [CheckDigitCalculator](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/service/CheckDigitCalculator.java#7-34) (mod-11) |
+| **Ports** | `domain.port.in/out` | [SriClientPort](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/port/out/SriClientPort.java#8-28), [XmlSignerPort](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/port/out/XmlSignerPort.java#6-19), [XmlGeneratorPort](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/port/out/XmlGeneratorPort.java#6-16), [CheckAuthorizationUseCase](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/domain/port/in/CheckAuthorizationUseCase.java#8-11) |
+| **XML Builders** | `infrastructure.adapter.out.xml` | [InvoiceXmlBuilder](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/infrastructure/adapter/out/xml/InvoiceXmlBuilder.java#22-254), [CreditNoteXmlBuilder](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/infrastructure/adapter/out/xml/CreditNoteXmlBuilder.java#20-121), [DebitNoteXmlBuilder](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/infrastructure/adapter/out/xml/DebitNoteXmlBuilder.java#20-119), [PurchaseLiquidationXmlBuilder](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/infrastructure/adapter/out/xml/PurchaseLiquidationXmlBuilder.java#20-136), [WithholdXmlBuilder](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/infrastructure/adapter/out/xml/WithholdXmlBuilder.java#24-207), [CommonXmlHelper](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/infrastructure/adapter/out/xml/CommonXmlHelper.java#24-181) |
+| **Signature** | `infrastructure.adapter.out.signature` | [XadesBesSigner](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/infrastructure/adapter/out/signature/XadesBesSigner.java#36-121) (XAdES-BES / RSA-SHA1) |
+| **SRI Client** | `infrastructure.adapter.out.sri` | [SriSoapClient](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/infrastructure/adapter/out/sri/SriSoapClient.java#26-213) (SOAP reception + authorization) |
+| **gRPC** | `infrastructure.adapter.in.grpc` | [EcInvoicingGrpcService](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/infrastructure/adapter/in/grpc/EcInvoicingGrpcService.java#36-742) (9 endpoints) |
+| **Config** | `infrastructure.config` | [SriConfig](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/java/com/ec/einvoicing/infrastructure/config/SriConfig.java#10-41) (test/production URLs) |
+
+## gRPC Endpoints (9 total)
+
+| Endpoint | Document Type |
+|----------|--------------|
+| [GenerateInvoice](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/proto/ec_einvoicing.proto#12-14) | Factura (01) |
+| [GenerateCreditNote](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/proto/ec_einvoicing.proto#15-17) | Nota de Crédito (04) |
+| [GenerateDebitNote](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/proto/ec_einvoicing.proto#18-20) | Nota de Débito (05) |
+| [GeneratePurchaseLiquidation](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/proto/ec_einvoicing.proto#21-23) | Liquidación de Compra (03) |
+| [GenerateWithhold](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/proto/ec_einvoicing.proto#24-26) | Comprobante de Retención (07) |
+| [CheckAuthorization](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/proto/ec_einvoicing.proto#27-29) | Query SRI authorization status |
+| [CancelDocument](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/proto/ec_einvoicing.proto#30-32) | Check if still authorized |
+| [GenerateAccessKey](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/proto/ec_einvoicing.proto#33-35) | Generate 49-digit access key only |
+| [GenerateSignedXml](file:///home/jheredia/respaldosW11/odooEntrerprice/ec-einvoicing-service/src/main/proto/ec_einvoicing.proto#36-38) | Generate + sign without sending |
+
+## Build Verification
+
+```
+> Task :quarkusGenerateCode
+> Task :compileJava
+
+BUILD SUCCESSFUL in 2m 25s
+6 actionable tasks: 6 executed
+```
+
+## Key Logic Ported from Odoo
+
+- **Access Key** (49 digits): [date(8) + docType(2) + RUC(13) + env(1) + entity(3) + emission(3) + seq(9) + filler(8) + type(1) + checkDigit(1)](file:///home/jheredia/respaldosW11/odooEntrerprice/enterprise/l10n_ec_edi/models/account_move.py#278-286)
+- **Check Digit**: Modulo 11 weighted sum algorithm
+- **VAT Rates**: 0%, 5%, 8%, 12%, 13%, 14%, 15% with SRI subtax codes
+- **Withhold VAT codes**: 0%→7, 10%→9, 20%→10, 30%→1, 50%→11, 70%→2, 100%→3
+- **SRI Flow**: Send XML → `validarComprobante` (RECIBIDA/DEVUELTA) → `autorizacionComprobante` (AUTORIZADO/NO AUTORIZADO)
+- **Digital Signature**: XAdES-BES with RSA-SHA1, C14N canonicalization, PKCS12 keystore
+
+## How to Run
+
+```bash
+cd ec-einvoicing-service
+conda run -n ocr ./gradlew quarkusDev
+# gRPC server starts on port 9090
+```

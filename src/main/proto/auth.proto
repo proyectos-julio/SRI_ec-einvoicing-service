@@ -1,0 +1,47 @@
+syntax = "proto3";
+
+// Adjust package structure based on your current project's standard
+option java_multiple_files = true;
+option java_package = "com.ec.einvoicing.infrastructure.adapter.in.grpc.proto";
+option java_outer_classname = "AuthProto";
+
+package ec.einvoicing;
+
+// ==================== Auth Service ====================
+
+service AuthService {
+  // Valida usuario/contraseña y devuelve access-token de Keycloak
+  rpc Login(LoginRequest) returns (TokenResponse);
+
+  // Refresca el access-token de Keycloak usando el refresh token
+  rpc Refresh(RefreshTokenRequest) returns (TokenResponse);
+}
+
+// ==================== Auth Messages ====================
+
+// Petición para iniciar sesión
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+}
+
+// Petición para refrescar token
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+// Respuesta que contiene los tokens y su tiempo de expiración
+message TokenResponse {
+  string access_token = 1;
+  string token_type = 2;          // Por defecto "bearer"
+  int32 expires_in = 3;           // Tiempo de expiración en segundos
+  
+  // Campos opcionales en proto3 (pueden venir vacíos si Keycloak no los envía)
+  string refresh_token = 4;       
+  int32 refresh_expires_in = 5;   
+  string user_id = 6;             // Keycloak user UUID (sub claim del JWT)
+  string role = 7;                // Rol asignado
+  string first_name = 8;          // given_name claim
+  string last_name = 9;           // family_name claim
+  repeated string ui_permissions = 10; // UI Permissions (e.g., 'factura:crear')
+}

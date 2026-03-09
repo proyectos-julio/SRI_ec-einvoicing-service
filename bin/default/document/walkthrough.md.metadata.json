@@ -1,0 +1,5 @@
+{
+  "artifactType": "ARTIFACT_TYPE_WALKTHROUGH",
+  "summary": "Walkthrough of the completed Ecuador e-invoicing Quarkus microservice. Documents the hexagonal architecture, 9 gRPC endpoints, 5 document types, key business logic ported from Odoo, build verification results, and how to run.",
+  "updatedAt": "2026-02-18T20:01:48.061146567Z"
+}

@@ -1,0 +1,786 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.ec.einvoicing.infrastructure.adapter.in.grpc.proto";
+option java_outer_classname = "EcEinvoicingProto";
+
+package ec.einvoicing;
+
+// ==================== Service Definitions ====================
+
+service EcInvoicingService {
+  // Generate, sign, send and authorize a Factura (01)
+  rpc GenerateInvoice(InvoiceRequest) returns (DocumentResponse);
+
+  // Generate, sign, send and authorize a Nota de Crédito (04)
+  rpc GenerateCreditNote(CreditNoteRequest) returns (DocumentResponse);
+
+  // Generate, sign, send and authorize a Nota de Débito (05)
+  rpc GenerateDebitNote(DebitNoteRequest) returns (DocumentResponse);
+
+  // Generate, sign, send and authorize a Liquidación de Compra (03)
+  rpc GeneratePurchaseLiquidation(PurchaseLiquidationRequest) returns (DocumentResponse);
+
+  // Generate, sign, send and authorize a Comprobante de Retención (07)
+  rpc GenerateWithhold(WithholdRequest) returns (DocumentResponse);
+
+  // Check authorization status of a previously sent document
+  rpc CheckAuthorization(AuthorizationRequest) returns (AuthorizationResponse);
+
+  // Cancel a document (verify it's no longer authorized)
+  rpc CancelDocument(CancelRequest) returns (CancelResponse);
+
+  // Batch process pending documents (check authorization with SRI)
+  rpc ProcessPendingDocuments(BatchProcessRequest) returns (BatchProcessResponse);
+
+  // Generate access key only (without sending to SRI)
+  rpc GenerateAccessKey(AccessKeyRequest) returns (AccessKeyResponse);
+
+  // Only generate and sign XML (without sending to SRI)
+  rpc GenerateSignedXml(GenerateSignedXmlRequest) returns (GenerateSignedXmlResponse);
+
+  // Save or update company configuration
+  rpc SaveCompany(SaveCompanyRequest) returns (SaveCompanyResponse);
+
+  // Upload PCKS12 (.p12) digital certificate for a company
+  rpc UploadCertificate(UploadCertificateRequest) returns (UploadCertificateResponse);
+
+  // ==================== Emission Point Configuration ====================
+  rpc SaveEmissionPoint(SaveEmissionPointRequest) returns (SaveEmissionPointResponse);
+
+  // Get company info by device ID
+  rpc GetCompanyByDevice(GetCompanyByDeviceRequest) returns (GetCompanyByDeviceResponse);
+
+  // ==================== Products CRUD ====================
+  rpc SaveProduct(SaveProductRequest) returns (SaveProductResponse);
+  rpc GetProduct(GetProductRequest) returns (GetProductResponse);
+  rpc GetProductByBarcode(GetProductByBarcodeRequest) returns (GetProductResponse);
+  rpc ListProducts(ListProductsRequest) returns (ListProductsResponse);
+  rpc DeleteProduct(DeleteProductRequest) returns (DeleteProductResponse);
+
+  // ==================== Clients CRUD ====================
+  rpc SaveClient(SaveClientRequest) returns (SaveClientResponse);
+  rpc GetClient(GetClientRequest) returns (GetClientResponse);
+  rpc ListClients(ListClientsRequest) returns (ListClientsResponse);
+  rpc DeleteClient(DeleteClientRequest) returns (DeleteClientResponse);
+
+  // ==================== Client Prices CRUD ====================
+  rpc SetClientProductPrice(SetClientProductPriceRequest) returns (SetClientProductPriceResponse);
+  rpc ListPricesByClient(ListPricesByClientRequest) returns (ListPricesByClientResponse);
+  rpc RemoveClientProductPrice(RemoveClientProductPriceRequest) returns (RemoveClientProductPriceResponse);
+
+  // ==================== Invoices Query ====================
+  rpc ListInvoicesByDevice(ListInvoicesByDeviceRequest) returns (ListInvoicesByDeviceResponse);
+
+  // ==================== Tax Rates (tarifa_impuesto) ====================
+  rpc SaveTaxRate(SaveTaxRateRequest) returns (SaveTaxRateResponse);
+  rpc ListTaxRates(ListTaxRatesRequest) returns (ListTaxRatesResponse);
+  rpc GetTaxRateByRate(GetTaxRateByRateRequest) returns (GetTaxRateByRateResponse);
+}
+
+// ==================== Common Messages ====================
+
+message CompanyInfo {
+  string ruc = 1;
+  string legal_name = 2;
+  string commercial_name = 3;
+  string main_address = 4;
+  bool production_environment = 5;
+  string special_taxpayer_number = 6;    // optional
+  string withhold_agent_number = 7;      // optional
+  bool forced_accounting = 8;
+  CompanyRegime regime = 9;
+}
+
+enum CompanyRegime {
+  REGULAR = 0;
+  RIMPE = 1;
+}
+
+message EmissionPoint {
+  string entity = 1;          // 3 digits (e.g., "001")
+  string emission = 2;        // 3 digits (e.g., "001")
+  string emission_address = 3;
+  string device_id = 4;       // unique mobile device identifier
+}
+
+message PartnerInfo {
+  string vat = 1;
+  string name = 2;
+  string address = 3;
+  string email = 4;
+  string phone = 5;
+  IdentificationType identification_type = 6;
+  string country_code = 7;
+  bool related_party = 8;
+}
+
+enum IdentificationType {
+  RUC = 0;
+  CEDULA = 1;
+  PASSPORT = 2;
+  FOREIGN = 3;
+  FINAL_CONSUMER = 4;
+}
+
+message TaxLine {
+  TaxGroupCode tax_group_code = 1;  // IVA=2, ICE=3, IRBPNR=5
+  int32 subtax_code = 2;            // Percentage code (0,2,3,4,5,6,7,8,10)
+  double rate = 3;                  // Tax rate (e.g., 15.0)
+  double base_amount = 4;
+  double tax_amount = 5;
+}
+
+enum TaxGroupCode {
+  IVA = 0;
+  ICE = 1;
+  IRBPNR = 2;
+}
+
+message PaymentInfo {
+  string payment_method_code = 1;  // SRI payment method code
+  double amount = 2;
+  int32 term_days = 3;             // Payment term in days
+  string time_unit = 4;            // "dias"
+}
+
+message DocumentLine {
+  string product_code = 1;
+  string auxiliary_code = 2;
+  string description = 3;
+  double quantity = 4;
+  double unit_price = 5;
+  double discount = 6;
+  double total_without_tax = 7;
+  repeated TaxLine taxes = 8;
+}
+
+message AdditionalInfo {
+  string name = 1;
+  string value = 2;
+}
+
+message CertificateInfo {
+  bytes pkcs12_data = 1;           // PKCS12 keystore bytes
+  string password = 2;
+  string key_alias = 3;            // optional, first key used if empty
+}
+
+// ==================== Invoice (Factura 01) ====================
+
+message InvoiceRequest {
+  CompanyInfo company = 1;
+  EmissionPoint emission_point = 2;
+  PartnerInfo buyer = 3;
+  string invoice_date = 4;           // dd/MM/yyyy
+  string sequential = 5;             // up to 9 digits
+  repeated DocumentLine lines = 6;
+  repeated TaxLine tax_totals = 7;
+  repeated PaymentInfo payments = 8;
+  double total_without_tax = 9;
+  double total_discount = 10;
+  double total_amount = 11;
+  repeated AdditionalInfo additional_info = 12;
+  repeated ReimbursementLine reimbursements = 13;
+  CertificateInfo certificate = 14;
+  bool send_to_sri = 15;             // if false, only generate signed XML
+  string access_key = 16;            // if empty, new invoice; if present, resend/retry existing
+}
+
+// ==================== Credit Note (Nota de Crédito 04) ====================
+
+message CreditNoteRequest {
+  CompanyInfo company = 1;
+  EmissionPoint emission_point = 2;
+  PartnerInfo buyer = 3;
+  string issue_date = 4;
+  string sequential = 5;
+  // Original document reference
+  string modified_document_code = 6;     // "01"
+  string modified_document_number = 7;
+  string modified_document_date = 8;
+  string reason = 9;
+  repeated DocumentLine lines = 10;
+  repeated TaxLine tax_totals = 11;
+  double total_without_tax = 12;
+  double modification_value = 13;      // valorModificacion
+  repeated AdditionalInfo additional_info = 14;
+  CertificateInfo certificate = 15;
+  bool send_to_sri = 16;
+}
+
+// ==================== Debit Note (Nota de Débito 05) ====================
+
+message DebitNoteRequest {
+  CompanyInfo company = 1;
+  EmissionPoint emission_point = 2;
+  PartnerInfo buyer = 3;
+  string issue_date = 4;
+  string sequential = 5;
+  string modified_document_code = 6;
+  string modified_document_number = 7;
+  string modified_document_date = 8;
+  repeated DebitReason reasons = 9;
+  repeated TaxLine tax_totals = 10;
+  repeated PaymentInfo payments = 11;
+  double total_without_tax = 12;
+  double total_value = 13;
+  repeated AdditionalInfo additional_info = 14;
+  CertificateInfo certificate = 15;
+  bool send_to_sri = 16;
+}
+
+message DebitReason {
+  string reason = 1;
+  double value = 2;
+}
+
+// ==================== Purchase Liquidation (Liquidación de Compra 03) ====================
+
+message PurchaseLiquidationRequest {
+  CompanyInfo company = 1;
+  EmissionPoint emission_point = 2;
+  PartnerInfo supplier = 3;
+  string issue_date = 4;
+  string sequential = 5;
+  repeated DocumentLine lines = 6;
+  repeated TaxLine tax_totals = 7;
+  repeated PaymentInfo payments = 8;
+  double total_without_tax = 9;
+  double total_discount = 10;
+  double total_amount = 11;
+  repeated AdditionalInfo additional_info = 12;
+  repeated ReimbursementLine reimbursements = 13;
+  CertificateInfo certificate = 14;
+  bool send_to_sri = 15;
+}
+
+// ==================== Withhold (Comprobante de Retención 07) ====================
+
+message WithholdRequest {
+  CompanyInfo company = 1;
+  EmissionPoint emission_point = 2;
+  PartnerInfo subject = 3;           // Sujeto retenido
+  string issue_date = 4;
+  string sequential = 5;
+  string fiscal_period = 6;          // MM/yyyy
+  repeated TaxSupportDetail tax_support_details = 7;
+  repeated AdditionalInfo additional_info = 8;
+  CertificateInfo certificate = 9;
+  bool send_to_sri = 10;
+  ForeignData foreign_data = 11;     // for foreign partners
+}
+
+message TaxSupportDetail {
+  string tax_support_code = 1;          // 01-15, 00
+  string source_document_code = 2;      // tipo documento sustento
+  string source_document_number = 3;    // 15 digits
+  string source_document_date = 4;      // dd/MM/yyyy
+  double total_without_tax = 5;
+  double total_amount = 6;
+  repeated TaxLine source_taxes = 7;    // impuestos del doc sustento
+  repeated WithholdLine withhold_lines = 8;
+  PaymentInfo payment = 9;
+  repeated ReimbursementLine reimbursements = 10;
+}
+
+message WithholdLine {
+  int32 tax_type_code = 1;     // 1 = renta, 2 = IVA
+  string tax_code = 2;         // código retención
+  double base_amount = 3;
+  double rate = 4;
+  double withheld_amount = 5;
+}
+
+message ForeignData {
+  string payment_locality = 1;    // 01=local, 02=foreign
+  string regime_type = 2;         // 01, 02, 03
+  string paying_country_code = 3;
+  string double_taxation = 4;     // SI / NO
+  string subject_withhold = 5;    // SI / NO
+  string fiscal_payment = 6;      // SI / NO
+}
+
+// ==================== Reimbursement ====================
+
+message ReimbursementLine {
+  string supplier_identification_type = 1;
+  string supplier_identification = 2;
+  string supplier_country_code = 3;
+  string supplier_type = 4;             // 01 or 02
+  string document_type_code = 5;
+  string entity_number = 6;
+  string emission_number = 7;
+  string sequential_number = 8;
+  string issue_date = 9;                // dd/MM/yyyy
+  string authorization_number = 10;
+  ReimbursementTaxDetail tax_detail = 11;
+}
+
+message ReimbursementTaxDetail {
+  string tax_code = 1;           // "2" for IVA
+  int32 percentage_code = 2;
+  double rate = 3;
+  double tax_base = 4;
+  double tax_amount = 5;
+}
+
+// ==================== Authorization / Cancel ====================
+
+message AuthorizationRequest {
+  string access_key = 1;
+  bool production_environment = 2;
+}
+
+message AuthorizationResponse {
+  bool success = 1;
+  string state = 2;                  // AUTORIZADO, EN PROCESO, NO AUTORIZADO
+  string authorization_number = 3;
+  string authorization_date = 4;
+  repeated string errors = 5;
+  repeated string warnings = 6;
+}
+
+message CancelRequest {
+  string access_key = 1;
+  bool production_environment = 2;
+}
+
+message CancelResponse {
+  bool success = 1;
+  bool still_authorized = 2;
+  repeated string errors = 3;
+}
+
+message BatchProcessRequest {
+  repeated string access_keys = 1;
+}
+
+message DocumentStatusResult {
+  string access_key = 1;
+  bool success = 2;               // True if currently authorized
+  string message = 3;             // e.g., "Ya estaba autorizada", "Autorizada exitosamente", "Rechazada por SRI", "Error interno"
+  string state = 4;               // AUTORIZADO, RECHAZADO, PENDIENTE
+  string authorization_number = 5;
+  string authorization_date = 6;
+  repeated string errors = 7;
+}
+
+message BatchProcessResponse {
+  repeated DocumentStatusResult results = 1;
+}
+
+message AccessKeyRequest {
+  string date = 1;             // ddMMyyyy
+  string document_code = 2;   // 01, 03, 04, 05, 07
+  string ruc = 3;
+  bool production = 4;
+  string entity = 5;          // 3 digits
+  string emission = 6;        // 3 digits
+  string sequential = 7;      // 9 digits
+}
+
+message AccessKeyResponse {
+  string access_key = 1;        // 49 digits
+}
+
+message GenerateSignedXmlRequest {
+  oneof document {
+    InvoiceRequest invoice = 1;
+    CreditNoteRequest credit_note = 2;
+    DebitNoteRequest debit_note = 3;
+    PurchaseLiquidationRequest purchase_liquidation = 4;
+    WithholdRequest withhold = 5;
+  }
+}
+
+message GenerateSignedXmlResponse {
+  bool success = 1;
+  string signed_xml = 2;
+  string access_key = 3;
+  repeated string errors = 4;
+}
+
+// ==================== Common Response ====================
+
+message DocumentResponse {
+  bool success = 1;
+  string access_key = 2;
+  string authorization_number = 3;
+  string authorization_date = 4;
+  string signed_xml = 5;
+  string authorization_xml = 6;
+  repeated string errors = 7;
+  repeated string warnings = 8;
+  string sequential = 9;           // Backend-generated sequential number
+  int64 document_id = 10;          // DB id of the persisted document
+}
+
+// ==================== Company Persistence ====================
+
+message SaveCompanyRequest {
+  int64 id = 1;                         // optional, if updating by ID
+  string ruc = 2;
+  string razon_social = 3;
+  string nombre_comercial = 4;
+  string direccion_matriz = 5;
+  string direccion_establecimiento = 6;
+  string cod_establecimiento = 7;
+  string punto_emision = 8;
+  int32 obligado_contabilidad = 9;      // 1 or 0
+  string contribuyente_especial = 10;
+  string ambiente = 11;                 // "TEST" or "PRODUCTION"
+  string tipo_emision = 12;             // usually "1"
+  string regimen_microempresa = 13;
+  string email = 14;
+  string telefono = 15;
+  string device_id = 16;                // unique mobile device identifier
+  repeated DocumentSequence sequences = 17; // initial sequences per document type
+  string user_id = 18;                  // Keycloak user UUID
+}
+
+message SaveCompanyResponse {
+  bool success = 1;
+  int64 company_id = 2;
+  string message = 3;
+}
+
+// ==================== Certificate Upload ====================
+
+message UploadCertificateRequest {
+  string ruc = 1;           // RUC of the company
+  string file_name = 2;     // Name of the .p12 file
+  bytes p12_data = 3;       // Binary contents of the .p12 file
+  string password = 4;      // Password to open the keystore
+  string key_alias = 5;     // Optional key alias
+}
+
+message UploadCertificateResponse {
+  bool success = 1;
+  int64 certificate_id = 2;
+  string message = 3;
+}
+
+// ==================== Product Messages ====================
+
+message ProductInfo {
+  int64 id = 1;
+  int64 empresa_id = 2;
+  string codigo_principal = 3;
+  string codigo_auxiliar = 4;
+  string nombre = 5;
+  double precio_unitario = 6;
+  string tipo_producto = 7;
+  string codigo_porcentaje_iva = 8;
+  double tarifa_iva = 9;
+  bool activo = 10;
+  string cod_barra = 11;
+}
+
+message SaveProductRequest {
+  ProductInfo product = 1;
+}
+
+message SaveProductResponse {
+  bool success = 1;
+  int64 product_id = 2;
+  string message = 3;
+}
+
+message GetProductRequest {
+  int64 product_id = 1;
+  // OR look up by company and code
+  int64 empresa_id = 2;
+  string codigo_principal = 3;
+}
+
+message GetProductResponse {
+  bool success = 1;
+  ProductInfo product = 2;
+  string message = 3;
+}
+
+message GetProductByBarcodeRequest {
+  int64 empresa_id = 1;
+  string cod_barra = 2;
+}
+
+message ListProductsRequest {
+  int64 empresa_id = 1;
+  bool only_active = 2;
+  int32 page = 3;  // page number (0-indexed)
+  int32 size = 4;  // page size
+}
+
+message ListProductsResponse {
+  bool success = 1;
+  repeated ProductInfo products = 2;
+  string message = 3;
+  int32 total_elements = 4;
+  int32 total_pages = 5;
+  int32 current_page = 6;
+}
+
+message DeleteProductRequest {
+  int64 product_id = 1;
+}
+
+message DeleteProductResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// ==================== Client Messages ====================
+
+message ClientInfo {
+  int64 id = 1;
+  int64 empresa_id = 2;
+  string tipo_identificacion = 3;
+  string identificacion = 4;
+  string razon_social = 5;
+  string direccion = 6;
+  string telefono = 7;
+  string email = 8;
+  bool obligado_contabilidad = 9;
+  bool activo = 10;
+}
+
+message SaveClientRequest {
+  ClientInfo client = 1;
+}
+
+message SaveClientResponse {
+  bool success = 1;
+  int64 client_id = 2;
+  string message = 3;
+}
+
+message GetClientRequest {
+  int64 client_id = 1;
+  // OR look up by company and identification
+  int64 empresa_id = 2;
+  string identificacion = 3;
+}
+
+message GetClientResponse {
+  bool success = 1;
+  ClientInfo client = 2;
+  string message = 3;
+}
+
+message ListClientsRequest {
+  int64 empresa_id = 1;
+  bool only_active = 2;
+}
+
+message ListClientsResponse {
+  bool success = 1;
+  repeated ClientInfo clients = 2;
+  string message = 3;
+}
+
+message DeleteClientRequest {
+  int64 client_id = 1;
+}
+
+message DeleteClientResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// ==================== Client Price List Messages ====================
+
+message ClientPriceInfo {
+  int64 id = 1;
+  int64 cliente_id = 2;
+  int64 producto_id = 3;
+  double precio = 4;
+  
+  // Convenient fields optionally populated on return
+  string producto_codigo = 5;
+  string producto_nombre = 6;
+}
+
+message SetClientProductPriceRequest {
+  int64 cliente_id = 1;
+  int64 producto_id = 2;
+  double precio = 3;
+}
+
+message SetClientProductPriceResponse {
+  bool success = 1;
+  int64 price_id = 2;
+  string message = 3;
+}
+
+message ListPricesByClientRequest {
+  int64 cliente_id = 1;
+}
+
+message ListPricesByClientResponse {
+  bool success = 1;
+  repeated ClientPriceInfo prices = 2;
+  string message = 3;
+}
+
+message RemoveClientProductPriceRequest {
+  int64 cliente_id = 1;
+  int64 producto_id = 2;
+}
+
+message RemoveClientProductPriceResponse {
+  bool success = 1;
+  string message = 2;
+}
+
+// ==================== Emission Point Configuration ====================
+
+message DocumentSequence {
+  string document_code = 1;     // "01" (Factura), "04" (Nota Crédito), etc.
+  int32 initial_sequence = 2;   // The baseline sequence
+}
+
+message SaveEmissionPointRequest {
+  string ruc_empresa = 1;
+  string establecimiento = 2;   // 3 digits e.g., "001"
+  string punto_emision = 3;     // 3 digits e.g., "002"
+  string direccion_emision = 4; // Optional
+  bool activo = 5;
+  repeated DocumentSequence sequences = 6; // To initialize sequences
+  string device_id = 7;         // unique mobile device identifier
+  string user_id = 8;           // Keycloak user UUID
+}
+
+message SaveEmissionPointResponse {
+  bool success = 1;
+  string message = 2;
+  int64 emission_point_id = 3;
+}
+
+// ==================== Get Company By Device ====================
+
+message GetCompanyByDeviceRequest {
+  string device_id = 1;
+  string user_id = 2;           // Keycloak user UUID for validation
+}
+
+message GetCompanyByDeviceResponse {
+  bool success = 1;
+  string message = 2;
+  string ruc = 3;
+  string razon_social = 4;
+  string nombre_comercial = 5;
+  string direccion_matriz = 6;
+  string direccion_establecimiento = 7;
+  string cod_establecimiento = 8;
+  string punto_emision = 9;
+  int32 obligado_contabilidad = 10;
+  string contribuyente_especial = 11;
+  string ambiente = 12;
+  string tipo_emision = 13;
+  string regimen_microempresa = 14;
+  string email = 15;
+  string telefono = 16;
+  string device_id = 17;
+  repeated DocumentSequence sequences = 18;
+  int64 company_id = 19;
+  bool has_certificate = 20;
+  string certificate_file_name = 21;
+  string certificate_password = 22;
+}
+
+// ==================== Tax Rate Messages (tarifa_impuesto) ====================
+
+message TaxRateInfo {
+  int64 id = 1;
+  string codigo_impuesto = 2;      // '2'=IVA, '3'=ICE, '5'=IRBPNR
+  int32 codigo_porcentaje = 3;     // subtax_code del SRI
+  string descripcion = 4;
+  double tarifa = 5;               // e.g. 15.00
+  bool vigente = 6;
+  string fecha_inicio = 7;         // dd/MM/yyyy or empty
+  string fecha_fin = 8;            // dd/MM/yyyy or empty
+}
+
+// ==================== List Invoices By Device ====================
+
+message ListInvoicesByDeviceRequest {
+  string device_id = 1;
+  string estado = 2;             // optional filter: AUTORIZADO, DEVUELTA, etc.
+  string fecha_desde = 3;        // optional: dd/MM/yyyy
+  string fecha_hasta = 4;        // optional: dd/MM/yyyy
+  int32 page = 5;                // page number (0-indexed)
+  int32 size = 6;                // page size
+}
+
+message ListInvoicesByDeviceResponse {
+  bool success = 1;
+  string message = 2;
+  repeated InvoiceSummary invoices = 3;
+  int32 total_elements = 4;
+  int32 total_pages = 5;
+  int32 current_page = 6;
+}
+
+message InvoiceProductItem {
+  string description = 1;
+  double quantity = 2;
+  double unit_price = 3;
+  double total = 4;
+}
+
+message InvoiceSummary {
+  int64 document_id = 1;
+  string access_key = 2;
+  string sequential = 3;
+  string invoice_date = 4;       // dd/MM/yyyy
+  string estado = 5;
+  string buyer_vat = 6;
+  string buyer_name = 7;
+  double total_without_tax = 8;
+  double total_discount = 9;
+  double total_amount = 10;
+  string authorization_number = 11;
+  string authorization_date = 12;
+  string entity = 13;            // establecimiento
+  string emission = 14;          // punto emisión
+  bool has_pdf = 15;
+  string buyer_email = 16;
+  string buyer_address = 17;
+  string buyer_identification_type = 18;
+  double subtotal_0 = 19;
+  double subtotal_iva = 20;
+  double total_iva = 21;
+  repeated InvoiceProductItem products = 22;
+}
+
+message SaveTaxRateRequest {
+  TaxRateInfo tax_rate = 1;
+}
+
+message SaveTaxRateResponse {
+  bool success = 1;
+  int64 tax_rate_id = 2;
+  string message = 3;
+}
+
+message ListTaxRatesRequest {
+  bool only_vigentes = 1;
+}
+
+message ListTaxRatesResponse {
+  bool success = 1;
+  repeated TaxRateInfo tax_rates = 2;
+  string message = 3;
+}
+
+message GetTaxRateByRateRequest {
+  string codigo_impuesto = 1;      // e.g. '2' for IVA
+  double tarifa = 2;               // e.g. 15.0
+}
+
+message GetTaxRateByRateResponse {
+  bool success = 1;
+  TaxRateInfo tax_rate = 2;
+  string message = 3;
+}

@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8" />
+    <title>Factura Electrónica</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            font-size: 10px;
+            color: #333;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+        }
+
+        .header-table td {
+            vertical-align: top;
+        }
+
+        .box {
+            border: 1px solid #000;
+            border-radius: 5px;
+            padding: 10px;
+            margin-bottom: 10px;
+        }
+
+        .logo-box {
+            text-align: center;
+            padding: 20px;
+            height: 120px;
+        }
+
+        .title {
+            font-size: 14px;
+            font-weight: bold;
+        }
+
+        .info-label {
+            font-weight: bold;
+        }
+
+        .items-table {
+            border: 1px solid #000;
+            margin-top: 10px;
+        }
+
+        .items-table th {
+            background-color: #f2f2f2;
+            border: 1px solid #000;
+            padding: 5px;
+            text-align: center;
+        }
+
+        .items-table td {
+            border: 1px solid #000;
+            padding: 5px;
+        }
+
+        .totals-table td {
+            padding: 3px;
+        }
+
+        .totals-table .totals-label {
+            border: 1px solid #000;
+            font-weight: bold;
+            text-align: left;
+        }
+
+        .totals-table .totals-value {
+            border: 1px solid #000;
+            text-align: right;
+        }
+
+        .text-right {
+            text-align: right;
+        }
+
+        .text-center {
+            text-align: center;
+        }
+
+        .barcode-container {
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        .barcode {
+            width: 80%;
+            height: 50px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <table class="header-table">
+        <tr>
+            <td style="width: 50%; padding-right: 5px;">
+                <div class="box logo-box">
+                    <h2>{empresa.razonSocial}</h2>
+                    <p>{empresa.nombreComercial}</p>
+                </div>
+
+                <div class="box">
+                    <p><span class="info-label">Razón Social / Nombres y Apellidos:</span> {empresa.razonSocial}</p>
+                    <p><span class="info-label">Dirección Matriz:</span> {empresa.direccionMatriz}</p>
+                    {#if empresa.resolucionContribuyenteEspecial}
+                    <p><span class="info-label">Contribuyente Especial Nro:</span>
+                        {empresa.resolucionContribuyenteEspecial}</p>
+                    {/if}
+                    <p><span class="info-label">OBLIGADO A LLEVAR CONTABILIDAD:</span> {empresa.obligadoContabilidad ?
+                        'SI' : 'NO'}</p>
+                </div>
+            </td>
+
+            <td style="width: 50%; padding-left: 5px;">
+                <div class="box">
+                    <p><span class="info-label">R.U.C.:</span> {empresa.ruc}</p>
+                    <p class="title">FACTURA</p>
+                    <p>No. {doc.puntoEmision.establecimiento}-{doc.puntoEmision.puntoEmision}-{doc.secuencial}</p>
+                    <p><span class="info-label">NÚMERO DE AUTORIZACIÓN:</span></p>
+                    <p>{doc.numeroAutorizacion}</p>
+                    <p><span class="info-label">FECHA Y HORA DE AUTORIZACIÓN:</span>
+                        {#if doc.fechaAutorizacion}{doc.fechaAutorizacion.format('yyyy-MM-dd HH:mm:ss')}{/if}</p>
+                    <p><span class="info-label">AMBIENTE:</span> {empresa.ambiente == 1 ? "PRUEBAS" : "PRODUCCIÓN"}</p>
+                    <p><span class="info-label">EMISIÓN:</span> NORMAL</p>
+
+                    <div class="barcode-container">
+                        <span class="info-label">CLAVE DE ACCESO:</span><br />
+                        <img class="barcode" src="{barcodeBase64}" alt="Código de Barras" /><br />
+                        <span>{doc.claveAcceso}</span>
+                    </div>
+                </div>
+            </td>
+        </tr>
+    </table>
+
+    <div class="box" style="margin-top: 10px;">
+        <table style="width: 100%;">
+            <tr>
+                <td style="width: 60%;">
+                    <span class="info-label">Razón Social / Nombres y Apellidos:</span> {doc.razonSocialReceptor}<br />
+                    <span class="info-label">Dirección:</span> {doc.direccionReceptor}
+                </td>
+                <td style="width: 40%;">
+                    <span class="info-label">Identificación:</span> {doc.rucReceptor}<br />
+                    <span class="info-label">Fecha Emisión:</span> {doc.fechaEmision.format('dd/MM/yyyy')}
+                </td>
+            </tr>
+        </table>
+    </div>
+
+    <table class="items-table">
+        <thead>
+            <tr>
+                <th style="width: 10%;">Cod. Principal</th>
+                <th style="width: 10%;">Cod. Auxiliar</th>
+                <th style="width: 10%;">Cant.</th>
+                <th style="width: 40%;">Descripción</th>
+                <th style="width: 10%;">Precio Unitario</th>
+                <th style="width: 10%;">Descuento</th>
+                <th style="width: 10%;">Precio Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {#for item in doc.detalles}
+            <tr>
+                <td class="text-center">{item.codigoPrincipal}</td>
+                <td class="text-center">{item.codigoAuxiliar ?: ''}</td>
+                <td class="text-right">{item.cantidad}</td>
+                <td>{item.descripcion}</td>
+                <td class="text-right">{item.precioUnitario}</td>
+                <td class="text-right">{item.descuento}</td>
+                <td class="text-right">{item.totalSinImpuesto}</td>
+            </tr>
+            {/for}
+        </tbody>
+    </table>
+
+    <table style="width: 100%; margin-top: 20px;">
+        <tr>
+            <td style="width: 60%; vertical-align: top; padding-right: 10px;">
+                <div class="box">
+                    <p class="title" style="margin-top: 0;">Información Adicional</p>
+                    <table style="width: 100%;">
+                        {#for ad in adicionales}
+                        <tr>
+                            <td style="width: 30%; font-weight: bold;">{ad.key}:</td>
+                            <td style="width: 70%;">{ad.value}</td>
+                        </tr>
+                        {/for}
+                        {#if doc.emailReceptor != null && doc.emailReceptor != ""}
+                        <tr>
+                            <td style="width: 30%; font-weight: bold;">Email:</td>
+                            <td style="width: 70%;">{doc.emailReceptor}</td>
+                        </tr>
+                        {/if}
+                    </table>
+                </div>
+
+                <div class="box">
+                    <p class="title" style="margin-top: 0;">Formas de Pago</p>
+                    <table style="width: 100%; border: 1px solid #000; border-collapse: collapse;">
+                        <thead>
+                            <tr>
+                                <th style="border: 1px solid #000; background-color: #f2f2f2;">Forma Pago</th>
+                                <th style="border: 1px solid #000; background-color: #f2f2f2;">Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {#for pago in doc.pagos}
+                            <tr>
+                                <td style="border: 1px solid #000;">{pago.formaPago}</td>
+                                <td style="border: 1px solid #000; text-align: right;">{pago.total}</td>
+                            </tr>
+                            {/for}
+                        </tbody>
+                    </table>
+                </div>
+            </td>
+
+            <td style="width: 40%; vertical-align: top;">
+                <table class="totals-table" style="width: 100%; border-collapse: collapse;">
+                    <tr>
+                        <td class="totals-label">SUBTOTAL SIN IMPUESTOS</td>
+                        <td class="totals-value">{doc.subtotalSinImpuestos}</td>
+                    </tr>
+                    <tr>
+                        <td class="totals-label">TOTAL DESCUENTO</td>
+                        <td class="totals-value">{doc.totalDescuento}</td>
+                    </tr>
+                    {#for imp in doc.impuestos}
+                    <tr>
+                        <td class="totals-label">
+                            {#if imp.codigoImpuesto == '2'}
+                            IVA {imp.tarifa}%
+                            {#else}
+                            Impuesto {imp.codigoImpuesto}
+                            {/if}
+                        </td>
+                        <td class="totals-value">{imp.valorImpuesto}</td>
+                    </tr>
+                    {/for}
+                    <tr>
+                        <td class="totals-label" style="font-size: 14px;">VALOR TOTAL</td>
+                        <td class="totals-value" style="font-size: 14px; font-weight: bold;">{doc.importeTotal}</td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+</body>
+
+</html>

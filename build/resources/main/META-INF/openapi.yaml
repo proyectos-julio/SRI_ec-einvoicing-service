@@ -1,0 +1,795 @@
+openapi: 3.0.3
+info:
+  title: Ecuador E-Invoicing Service (gRPC)
+  description: |
+    Documentation for the gRPC services of the Ecuador E-Invoicing System.
+    Note: These endpoints are gRPC, not REST. They are documented here for reference.
+    To call them, use a gRPC client.
+  version: 1.0.0
+paths:
+  /ec.einvoicing.EcInvoicingService/GenerateInvoice:
+    post:
+      summary: Generate, sign, send and authorize a Factura (01)
+      operationId: GenerateInvoice
+      requestBody:
+        content:
+          application/grpc:
+            schema:
+              $ref: "#/components/schemas/InvoiceRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/grpc:
+              schema:
+                $ref: "#/components/schemas/DocumentResponse"
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentResponse"
+  /ec.einvoicing.EcInvoicingService/GenerateCreditNote:
+    post:
+      summary: Generate, sign, send and authorize a Nota de Crédito (04)
+      operationId: GenerateCreditNote
+      requestBody:
+        content:
+          application/grpc:
+            schema:
+              $ref: "#/components/schemas/CreditNoteRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreditNoteRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/grpc:
+              schema:
+                $ref: "#/components/schemas/DocumentResponse"
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentResponse"
+  /ec.einvoicing.EcInvoicingService/GenerateDebitNote:
+    post:
+      summary: Generate, sign, send and authorize a Nota de Débito (05)
+      operationId: GenerateDebitNote
+      requestBody:
+        content:
+          application/grpc:
+            schema:
+              $ref: "#/components/schemas/DebitNoteRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DebitNoteRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/grpc:
+              schema:
+                $ref: "#/components/schemas/DocumentResponse"
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentResponse"
+  /ec.einvoicing.EcInvoicingService/GeneratePurchaseLiquidation:
+    post:
+      summary: Generate, sign, send and authorize a Liquidación de Compra (03)
+      operationId: GeneratePurchaseLiquidation
+      requestBody:
+        content:
+          application/grpc:
+            schema:
+              $ref: "#/components/schemas/PurchaseLiquidationRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PurchaseLiquidationRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/grpc:
+              schema:
+                $ref: "#/components/schemas/DocumentResponse"
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentResponse"
+  /ec.einvoicing.EcInvoicingService/GenerateWithhold:
+    post:
+      summary: Generate, sign, send and authorize a Comprobante de Retención (07)
+      operationId: GenerateWithhold
+      requestBody:
+        content:
+          application/grpc:
+            schema:
+              $ref: "#/components/schemas/WithholdRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WithholdRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/grpc:
+              schema:
+                $ref: "#/components/schemas/DocumentResponse"
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DocumentResponse"
+  /ec.einvoicing.EcInvoicingService/CheckAuthorization:
+    post:
+      summary: Check authorization status of a previously sent document
+      operationId: CheckAuthorization
+      requestBody:
+        content:
+          application/grpc:
+            schema:
+              $ref: "#/components/schemas/AuthorizationRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthorizationRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/grpc:
+              schema:
+                $ref: "#/components/schemas/AuthorizationResponse"
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthorizationResponse"
+  /ec.einvoicing.EcInvoicingService/CancelDocument:
+    post:
+      summary: Cancel a document (verify it's no longer authorized)
+      operationId: CancelDocument
+      requestBody:
+        content:
+          application/grpc:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/grpc:
+              schema:
+                $ref: "#/components/schemas/CancelResponse"
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelResponse"
+  /ec.einvoicing.EcInvoicingService/GenerateAccessKey:
+    post:
+      summary: Generate access key only (without sending to SRI)
+      operationId: GenerateAccessKey
+      requestBody:
+        content:
+          application/grpc:
+            schema:
+              $ref: "#/components/schemas/AccessKeyRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccessKeyRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/grpc:
+              schema:
+                $ref: "#/components/schemas/AccessKeyResponse"
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccessKeyResponse"
+  /ec.einvoicing.EcInvoicingService/GenerateSignedXml:
+    post:
+      summary: Only generate and sign XML (without sending to SRI)
+      operationId: GenerateSignedXml
+      requestBody:
+        content:
+          application/grpc:
+            schema:
+              $ref: "#/components/schemas/GenerateSignedXmlRequest"
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenerateSignedXmlRequest"
+      responses:
+        "200":
+          description: OK
+          content:
+            application/grpc:
+              schema:
+                $ref: "#/components/schemas/GenerateSignedXmlResponse"
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenerateSignedXmlResponse"
+
+components:
+  schemas:
+    # Common Types
+    CompanyInfo:
+      type: object
+      properties:
+        ruc:
+          type: string
+        legal_name:
+          type: string
+        commercial_name:
+          type: string
+        main_address:
+          type: string
+        production_environment:
+          type: boolean
+        special_taxpayer_number:
+          type: string
+        withhold_agent_number:
+          type: string
+        forced_accounting:
+          type: boolean
+        regime:
+          $ref: "#/components/schemas/CompanyRegime"
+    CompanyRegime:
+      type: string
+      enum:
+        - REGULAR
+        - RIMPE
+    EmissionPoint:
+      type: object
+      properties:
+        entity:
+          type: string
+        emission:
+          type: string
+        emission_address:
+          type: string
+    PartnerInfo:
+      type: object
+      properties:
+        vat:
+          type: string
+        name:
+          type: string
+        address:
+          type: string
+        email:
+          type: string
+        phone:
+          type: string
+        identification_type:
+          $ref: "#/components/schemas/IdentificationType"
+        country_code:
+          type: string
+        related_party:
+          type: boolean
+    IdentificationType:
+      type: string
+      enum:
+        - RUC
+        - CEDULA
+        - PASSPORT
+        - FOREIGN
+        - FINAL_CONSUMER
+    TaxLine:
+      type: object
+      properties:
+        tax_group_code:
+          $ref: "#/components/schemas/TaxGroupCode"
+        subtax_code:
+          type: integer
+        rate:
+          type: number
+          format: double
+        base_amount:
+          type: number
+          format: double
+        tax_amount:
+          type: number
+          format: double
+    TaxGroupCode:
+      type: string
+      enum:
+        - IVA
+        - ICE
+        - IRBPNR
+    PaymentInfo:
+      type: object
+      properties:
+        payment_method_code:
+          type: string
+        amount:
+          type: number
+          format: double
+        term_days:
+          type: integer
+        time_unit:
+          type: string
+    DocumentLine:
+      type: object
+      properties:
+        product_code:
+          type: string
+        auxiliary_code:
+          type: string
+        description:
+          type: string
+        quantity:
+          type: number
+          format: double
+        unit_price:
+          type: number
+          format: double
+        discount:
+          type: number
+          format: double
+        total_without_tax:
+          type: number
+          format: double
+        taxes:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxLine"
+    AdditionalInfo:
+      type: object
+      properties:
+        name:
+          type: string
+        value:
+          type: string
+    CertificateInfo:
+      type: object
+      properties:
+        pkcs12_data:
+          type: string
+          format: byte
+        password:
+          type: string
+        key_alias:
+          type: string
+    ReimbursementLine:
+      type: object
+      properties:
+        supplier_identification_type:
+          type: string
+        supplier_identification:
+          type: string
+        supplier_country_code:
+          type: string
+        supplier_type:
+          type: string
+        document_type_code:
+          type: string
+        entity_number:
+          type: string
+        emission_number:
+          type: string
+        sequential_number:
+          type: string
+        issue_date:
+          type: string
+        authorization_number:
+          type: string
+        tax_detail:
+          $ref: "#/components/schemas/ReimbursementTaxDetail"
+    ReimbursementTaxDetail:
+      type: object
+      properties:
+        tax_code:
+          type: string
+        percentage_code:
+          type: integer
+        rate:
+          type: number
+          format: double
+        tax_base:
+          type: number
+          format: double
+        tax_amount:
+          type: number
+          format: double
+
+    # Request Messages
+    InvoiceRequest:
+      type: object
+      properties:
+        company:
+          $ref: "#/components/schemas/CompanyInfo"
+        emission_point:
+          $ref: "#/components/schemas/EmissionPoint"
+        buyer:
+          $ref: "#/components/schemas/PartnerInfo"
+        invoice_date:
+          type: string
+        sequential:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentLine"
+        tax_totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxLine"
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentInfo"
+        total_without_tax:
+          type: number
+          format: double
+        total_discount:
+          type: number
+          format: double
+        total_amount:
+          type: number
+          format: double
+        additional_info:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdditionalInfo"
+        reimbursements:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReimbursementLine"
+        certificate:
+          $ref: "#/components/schemas/CertificateInfo"
+        send_to_sri:
+          type: boolean
+
+    CreditNoteRequest:
+      type: object
+      properties:
+        company:
+          $ref: "#/components/schemas/CompanyInfo"
+        emission_point:
+          $ref: "#/components/schemas/EmissionPoint"
+        buyer:
+          $ref: "#/components/schemas/PartnerInfo"
+        issue_date:
+          type: string
+        sequential:
+          type: string
+        modified_document_code:
+          type: string
+        modified_document_number:
+          type: string
+        modified_document_date:
+          type: string
+        reason:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentLine"
+        tax_totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxLine"
+        total_without_tax:
+          type: number
+          format: double
+        modification_value:
+          type: number
+          format: double
+        additional_info:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdditionalInfo"
+        certificate:
+          $ref: "#/components/schemas/CertificateInfo"
+        send_to_sri:
+          type: boolean
+
+    DebitNoteRequest:
+      type: object
+      properties:
+        company:
+          $ref: "#/components/schemas/CompanyInfo"
+        emission_point:
+          $ref: "#/components/schemas/EmissionPoint"
+        buyer:
+          $ref: "#/components/schemas/PartnerInfo"
+        issue_date:
+          type: string
+        sequential:
+          type: string
+        modified_document_code:
+          type: string
+        modified_document_number:
+          type: string
+        modified_document_date:
+          type: string
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/DebitReason"
+        tax_totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxLine"
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentInfo"
+        total_without_tax:
+          type: number
+          format: double
+        total_value:
+          type: number
+          format: double
+        additional_info:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdditionalInfo"
+        certificate:
+          $ref: "#/components/schemas/CertificateInfo"
+        send_to_sri:
+          type: boolean
+    DebitReason:
+      type: object
+      properties:
+        reason:
+          type: string
+        value:
+          type: number
+          format: double
+
+    PurchaseLiquidationRequest:
+      type: object
+      properties:
+        company:
+          $ref: "#/components/schemas/CompanyInfo"
+        emission_point:
+          $ref: "#/components/schemas/EmissionPoint"
+        supplier:
+          $ref: "#/components/schemas/PartnerInfo"
+        issue_date:
+          type: string
+        sequential:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DocumentLine"
+        tax_totals:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxLine"
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentInfo"
+        total_without_tax:
+          type: number
+          format: double
+        total_discount:
+          type: number
+          format: double
+        total_amount:
+          type: number
+          format: double
+        additional_info:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdditionalInfo"
+        reimbursements:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReimbursementLine"
+        certificate:
+          $ref: "#/components/schemas/CertificateInfo"
+        send_to_sri:
+          type: boolean
+
+    WithholdRequest:
+      type: object
+      properties:
+        company:
+          $ref: "#/components/schemas/CompanyInfo"
+        emission_point:
+          $ref: "#/components/schemas/EmissionPoint"
+        subject:
+          $ref: "#/components/schemas/PartnerInfo"
+        issue_date:
+          type: string
+        sequential:
+          type: string
+        fiscal_period:
+          type: string
+        tax_support_details:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxSupportDetail"
+        additional_info:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdditionalInfo"
+        certificate:
+          $ref: "#/components/schemas/CertificateInfo"
+        send_to_sri:
+          type: boolean
+        foreign_data:
+          $ref: "#/components/schemas/ForeignData"
+    TaxSupportDetail:
+      type: object
+      properties:
+        tax_support_code:
+          type: string
+        source_document_code:
+          type: string
+        source_document_number:
+          type: string
+        source_document_date:
+          type: string
+        total_without_tax:
+          type: number
+          format: double
+        total_amount:
+          type: number
+          format: double
+        source_taxes:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxLine"
+        withhold_lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/WithholdLine"
+        payment:
+          $ref: "#/components/schemas/PaymentInfo"
+        reimbursements:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReimbursementLine"
+    WithholdLine:
+      type: object
+      properties:
+        tax_type_code:
+          type: integer
+        tax_code:
+          type: string
+        base_amount:
+          type: number
+          format: double
+        rate:
+          type: number
+          format: double
+        withheld_amount:
+          type: number
+          format: double
+    ForeignData:
+      type: object
+      properties:
+        payment_locality:
+          type: string
+        regime_type:
+          type: string
+        paying_country_code:
+          type: string
+        double_taxation:
+          type: string
+        subject_withhold:
+          type: string
+        fiscal_payment:
+          type: string
+
+    AuthorizationRequest:
+      type: object
+      properties:
+        access_key:
+          type: string
+        production_environment:
+          type: boolean
+    AuthorizationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        state:
+          type: string
+        authorization_number:
+          type: string
+        authorization_date:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string
+
+    CancelRequest:
+      type: object
+      properties:
+        access_key:
+          type: string
+        production_environment:
+          type: boolean
+    CancelResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        still_authorized:
+          type: boolean
+        errors:
+          type: array
+          items:
+            type: string
+
+    AccessKeyRequest:
+      type: object
+      properties:
+        date:
+          type: string
+        document_code:
+          type: string
+        ruc:
+          type: string
+        production:
+          type: boolean
+        entity:
+          type: string
+        emission:
+          type: string
+        sequential:
+          type: string
+    AccessKeyResponse:
+      type: object
+      properties:
+        access_key:
+          type: string
+
+    GenerateSignedXmlRequest:
+      type: object
+      properties:
+        invoice:
+          $ref: "#/components/schemas/InvoiceRequest"
+        credit_note:
+          $ref: "#/components/schemas/CreditNoteRequest"
+        debit_note:
+          $ref: "#/components/schemas/DebitNoteRequest"
+        purchase_liquidation:
+          $ref: "#/components/schemas/PurchaseLiquidationRequest"
+        withhold:
+          $ref: "#/components/schemas/WithholdRequest"
+    GenerateSignedXmlResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        signed_xml:
+          type: string
+        access_key:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+
+    DocumentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+        access_key:
+          type: string
+        authorization_number:
+          type: string
+        authorization_date:
+          type: string
+        signed_xml:
+          type: string
+        authorization_xml:
+          type: string
+        errors:
+          type: array
+          items:
+            type: string
+        warnings:
+          type: array
+          items:
+            type: string

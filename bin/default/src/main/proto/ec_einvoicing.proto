@@ -1,0 +1,354 @@
+syntax = "proto3";
+
+option java_multiple_files = true;
+option java_package = "com.ec.einvoicing.infrastructure.adapter.in.grpc.proto";
+option java_outer_classname = "EcEinvoicingProto";
+
+package ec.einvoicing;
+
+// ==================== Service Definitions ====================
+
+service EcInvoicingService {
+  // Generate, sign, send and authorize a Factura (01)
+  rpc GenerateInvoice(InvoiceRequest) returns (DocumentResponse);
+
+  // Generate, sign, send and authorize a Nota de Crédito (04)
+  rpc GenerateCreditNote(CreditNoteRequest) returns (DocumentResponse);
+
+  // Generate, sign, send and authorize a Nota de Débito (05)
+  rpc GenerateDebitNote(DebitNoteRequest) returns (DocumentResponse);
+
+  // Generate, sign, send and authorize a Liquidación de Compra (03)
+  rpc GeneratePurchaseLiquidation(PurchaseLiquidationRequest) returns (DocumentResponse);
+
+  // Generate, sign, send and authorize a Comprobante de Retención (07)
+  rpc GenerateWithhold(WithholdRequest) returns (DocumentResponse);
+
+  // Check authorization status of a previously sent document
+  rpc CheckAuthorization(AuthorizationRequest) returns (AuthorizationResponse);
+
+  // Cancel a document (verify it's no longer authorized)
+  rpc CancelDocument(CancelRequest) returns (CancelResponse);
+
+  // Generate access key only (without sending to SRI)
+  rpc GenerateAccessKey(AccessKeyRequest) returns (AccessKeyResponse);
+
+  // Only generate and sign XML (without sending to SRI)
+  rpc GenerateSignedXml(GenerateSignedXmlRequest) returns (GenerateSignedXmlResponse);
+}
+
+// ==================== Common Messages ====================
+
+message CompanyInfo {
+  string ruc = 1;
+  string legal_name = 2;
+  string commercial_name = 3;
+  string main_address = 4;
+  bool production_environment = 5;
+  string special_taxpayer_number = 6;    // optional
+  string withhold_agent_number = 7;      // optional
+  bool forced_accounting = 8;
+  CompanyRegime regime = 9;
+}
+
+enum CompanyRegime {
+  REGULAR = 0;
+  RIMPE = 1;
+}
+
+message EmissionPoint {
+  string entity = 1;          // 3 digits (e.g., "001")
+  string emission = 2;        // 3 digits (e.g., "001")
+  string emission_address = 3;
+}
+
+message PartnerInfo {
+  string vat = 1;
+  string name = 2;
+  string address = 3;
+  string email = 4;
+  string phone = 5;
+  IdentificationType identification_type = 6;
+  string country_code = 7;
+  bool related_party = 8;
+}
+
+enum IdentificationType {
+  RUC = 0;
+  CEDULA = 1;
+  PASSPORT = 2;
+  FOREIGN = 3;
+  FINAL_CONSUMER = 4;
+}
+
+message TaxLine {
+  TaxGroupCode tax_group_code = 1;  // IVA=2, ICE=3, IRBPNR=5
+  int32 subtax_code = 2;            // Percentage code (0,2,3,4,5,6,7,8,10)
+  double rate = 3;                  // Tax rate (e.g., 15.0)
+  double base_amount = 4;
+  double tax_amount = 5;
+}
+
+enum TaxGroupCode {
+  IVA = 0;
+  ICE = 1;
+  IRBPNR = 2;
+}
+
+message PaymentInfo {
+  string payment_method_code = 1;  // SRI payment method code
+  double amount = 2;
+  int32 term_days = 3;             // Payment term in days
+  string time_unit = 4;            // "dias"
+}
+
+message DocumentLine {
+  string product_code = 1;
+  string auxiliary_code = 2;
+  string description = 3;
+  double quantity = 4;
+  double unit_price = 5;
+  double discount = 6;
+  double total_without_tax = 7;
+  repeated TaxLine taxes = 8;
+}
+
+message AdditionalInfo {
+  string name = 1;
+  string value = 2;
+}
+
+message CertificateInfo {
+  bytes pkcs12_data = 1;           // PKCS12 keystore bytes
+  string password = 2;
+  string key_alias = 3;            // optional, first key used if empty
+}
+
+// ==================== Invoice (Factura 01) ====================
+
+message InvoiceRequest {
+  CompanyInfo company = 1;
+  EmissionPoint emission_point = 2;
+  PartnerInfo buyer = 3;
+  string invoice_date = 4;           // dd/MM/yyyy
+  string sequential = 5;             // up to 9 digits
+  repeated DocumentLine lines = 6;
+  repeated TaxLine tax_totals = 7;
+  repeated PaymentInfo payments = 8;
+  double total_without_tax = 9;
+  double total_discount = 10;
+  double total_amount = 11;
+  repeated AdditionalInfo additional_info = 12;
+  repeated ReimbursementLine reimbursements = 13;
+  CertificateInfo certificate = 14;
+  bool send_to_sri = 15;             // if false, only generate signed XML
+}
+
+// ==================== Credit Note (Nota de Crédito 04) ====================
+
+message CreditNoteRequest {
+  CompanyInfo company = 1;
+  EmissionPoint emission_point = 2;
+  PartnerInfo buyer = 3;
+  string issue_date = 4;
+  string sequential = 5;
+  // Original document reference
+  string modified_document_code = 6;     // "01"
+  string modified_document_number = 7;
+  string modified_document_date = 8;
+  string reason = 9;
+  repeated DocumentLine lines = 10;
+  repeated TaxLine tax_totals = 11;
+  double total_without_tax = 12;
+  double modification_value = 13;      // valorModificacion
+  repeated AdditionalInfo additional_info = 14;
+  CertificateInfo certificate = 15;
+  bool send_to_sri = 16;
+}
+
+// ==================== Debit Note (Nota de Débito 05) ====================
+
+message DebitNoteRequest {
+  CompanyInfo company = 1;
+  EmissionPoint emission_point = 2;
+  PartnerInfo buyer = 3;
+  string issue_date = 4;
+  string sequential = 5;
+  string modified_document_code = 6;
+  string modified_document_number = 7;
+  string modified_document_date = 8;
+  repeated DebitReason reasons = 9;
+  repeated TaxLine tax_totals = 10;
+  repeated PaymentInfo payments = 11;
+  double total_without_tax = 12;
+  double total_value = 13;
+  repeated AdditionalInfo additional_info = 14;
+  CertificateInfo certificate = 15;
+  bool send_to_sri = 16;
+}
+
+message DebitReason {
+  string reason = 1;
+  double value = 2;
+}
+
+// ==================== Purchase Liquidation (Liquidación de Compra 03) ====================
+
+message PurchaseLiquidationRequest {
+  CompanyInfo company = 1;
+  EmissionPoint emission_point = 2;
+  PartnerInfo supplier = 3;
+  string issue_date = 4;
+  string sequential = 5;
+  repeated DocumentLine lines = 6;
+  repeated TaxLine tax_totals = 7;
+  repeated PaymentInfo payments = 8;
+  double total_without_tax = 9;
+  double total_discount = 10;
+  double total_amount = 11;
+  repeated AdditionalInfo additional_info = 12;
+  repeated ReimbursementLine reimbursements = 13;
+  CertificateInfo certificate = 14;
+  bool send_to_sri = 15;
+}
+
+// ==================== Withhold (Comprobante de Retención 07) ====================
+
+message WithholdRequest {
+  CompanyInfo company = 1;
+  EmissionPoint emission_point = 2;
+  PartnerInfo subject = 3;           // Sujeto retenido
+  string issue_date = 4;
+  string sequential = 5;
+  string fiscal_period = 6;          // MM/yyyy
+  repeated TaxSupportDetail tax_support_details = 7;
+  repeated AdditionalInfo additional_info = 8;
+  CertificateInfo certificate = 9;
+  bool send_to_sri = 10;
+  ForeignData foreign_data = 11;     // for foreign partners
+}
+
+message TaxSupportDetail {
+  string tax_support_code = 1;          // 01-15, 00
+  string source_document_code = 2;      // tipo documento sustento
+  string source_document_number = 3;    // 15 digits
+  string source_document_date = 4;      // dd/MM/yyyy
+  double total_without_tax = 5;
+  double total_amount = 6;
+  repeated TaxLine source_taxes = 7;    // impuestos del doc sustento
+  repeated WithholdLine withhold_lines = 8;
+  PaymentInfo payment = 9;
+  repeated ReimbursementLine reimbursements = 10;
+}
+
+message WithholdLine {
+  int32 tax_type_code = 1;     // 1 = renta, 2 = IVA
+  string tax_code = 2;         // código retención
+  double base_amount = 3;
+  double rate = 4;
+  double withheld_amount = 5;
+}
+
+message ForeignData {
+  string payment_locality = 1;    // 01=local, 02=foreign
+  string regime_type = 2;         // 01, 02, 03
+  string paying_country_code = 3;
+  string double_taxation = 4;     // SI / NO
+  string subject_withhold = 5;    // SI / NO
+  string fiscal_payment = 6;      // SI / NO
+}
+
+// ==================== Reimbursement ====================
+
+message ReimbursementLine {
+  string supplier_identification_type = 1;
+  string supplier_identification = 2;
+  string supplier_country_code = 3;
+  string supplier_type = 4;             // 01 or 02
+  string document_type_code = 5;
+  string entity_number = 6;
+  string emission_number = 7;
+  string sequential_number = 8;
+  string issue_date = 9;                // dd/MM/yyyy
+  string authorization_number = 10;
+  ReimbursementTaxDetail tax_detail = 11;
+}
+
+message ReimbursementTaxDetail {
+  string tax_code = 1;           // "2" for IVA
+  int32 percentage_code = 2;
+  double rate = 3;
+  double tax_base = 4;
+  double tax_amount = 5;
+}
+
+// ==================== Authorization / Cancel ====================
+
+message AuthorizationRequest {
+  string access_key = 1;
+  bool production_environment = 2;
+}
+
+message AuthorizationResponse {
+  bool success = 1;
+  string state = 2;                  // AUTORIZADO, EN PROCESO, NO AUTORIZADO
+  string authorization_number = 3;
+  string authorization_date = 4;
+  repeated string errors = 5;
+  repeated string warnings = 6;
+}
+
+message CancelRequest {
+  string access_key = 1;
+  bool production_environment = 2;
+}
+
+message CancelResponse {
+  bool success = 1;
+  bool still_authorized = 2;
+  repeated string errors = 3;
+}
+
+message AccessKeyRequest {
+  string date = 1;             // ddMMyyyy
+  string document_code = 2;   // 01, 03, 04, 05, 07
+  string ruc = 3;
+  bool production = 4;
+  string entity = 5;          // 3 digits
+  string emission = 6;        // 3 digits
+  string sequential = 7;      // 9 digits
+}
+
+message AccessKeyResponse {
+  string access_key = 1;        // 49 digits
+}
+
+message GenerateSignedXmlRequest {
+  oneof document {
+    InvoiceRequest invoice = 1;
+    CreditNoteRequest credit_note = 2;
+    DebitNoteRequest debit_note = 3;
+    PurchaseLiquidationRequest purchase_liquidation = 4;
+    WithholdRequest withhold = 5;
+  }
+}
+
+message GenerateSignedXmlResponse {
+  bool success = 1;
+  string signed_xml = 2;
+  string access_key = 3;
+  repeated string errors = 4;
+}
+
+// ==================== Common Response ====================
+
+message DocumentResponse {
+  bool success = 1;
+  string access_key = 2;
+  string authorization_number = 3;
+  string authorization_date = 4;
+  string signed_xml = 5;
+  string authorization_xml = 6;
+  repeated string errors = 7;
+  repeated string warnings = 8;
+}
